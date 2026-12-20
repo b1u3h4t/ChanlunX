@@ -1,0 +1,98 @@
+name: Build Windows DLL
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.arch }} Release
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: Win32
+            tdx: 32-bit
+          - arch: x64
+            tdx: 64-bit
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        shell: cmd
+        run: |
+          cmake -S . -B build -A ${{ matrix.arch }} -DCHANLUNX_BUILD_TESTS=ON
+
+      - name: Build
+        shell: cmd
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        if: matrix.arch == 'x64'
+        shell: cmd
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Setup MSVC tools
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch == 'Win32' && 'x86' || 'x64' }}
+
+      - name: Verify DLL
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem -Path build -Recurse -Filter ChanlunX.dll |
+            Where-Object { $_.FullName -match '[\\/]Release[\\/]' } |
+            Select-Object -First 1
+          if (-not $dll) { throw "ChanlunX.dll was not produced" }
+
+          Write-Host "DLL: $($dll.FullName) ($($dll.Length) bytes)"
+          dumpbin /HEADERS $dll.FullName
+          dumpbin /EXPORTS $dll.FullName
+          dumpbin /DEPENDENTS $dll.FullName
+
+          $exports = dumpbin /EXPORTS $dll.FullName | Out-String
+          if ($exports -notmatch 'RegisterTdxFunc') {
+            throw "ChanlunX.dll does not export RegisterTdxFunc"
+          }
+
+          $headers = dumpbin /HEADERS $dll.FullName | Out-String
+          if ($headers -notmatch '10\.00 subsystem version') {
+            throw "ChanlunX.dll subsystem version is not Windows 10"
+          }
+
+          $deps = dumpbin /DEPENDENTS $dll.FullName | Out-String
+          if ($deps -match 'VCRUNTIME|MSVCP|ucrtbase|api-ms-win-crt') {
+            throw "ChanlunX.dll still depends on the dynamic MSVC CRT"
+          }
+
+      - name: Stage artifact
+        shell: pwsh
+        run: |
+          $out = "dist/${{ matrix.tdx }}"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $dll = Get-ChildItem -Path build -Recurse -Filter ChanlunX.dll |
+            Where-Object { $_.FullName -match '[\\/]Release[\\/]' } |
+            Select-Object -First 1
+          Copy-Item $dll.FullName "$out/ChanlunX.dll"
+          Copy-Item README.md, "缠论主图.txt", "三浪下跌.txt", "五彩K线.txt", "五浪下跌.txt", "日线线段选股.txt" $out
+          @"
+          ChanlunX Windows DLL
+          Target OS : Windows 10 Professional 1909 (build 18363)
+          Arch      : ${{ matrix.tdx }}
+          Runtime   : static MSVC CRT (/MT)
+          Export    : RegisterTdxFunc
+          "@ | Set-Content -Encoding utf8 "$out/BUILD.txt"
+
+      - name: Upload DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChanlunX-${{ matrix.arch }}-win10-1909
+          path: dist/${{ matrix.tdx }}
+          if-no-files-found: error

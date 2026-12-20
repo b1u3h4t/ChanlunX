@@ -10,11 +10,15 @@
 
 ## 编译
 
+目标系统为 **Windows 10 专业版 1909（内部版本 18363）**。插件使用静态 CRT（`/MT`），不依赖目标机器上的 VC 运行库。
+
 ```cmd
 mkdir build && cd build
 cmake -A <ARCH> ..
-cmake --build . --config Release
+cmake --build . --config Release --target ChanlunX
 ```
+
+Visual Studio 默认是 **Debug**。测试程序和 GoogleTest 现在会按当前配置自动选择运行库：Debug 用 `/MDd`，Release 用 `/MD`。如果刚改过 `CMakeLists.txt`，先删掉旧的 `build` / `out` 目录再重新生成，避免混用以前的 Release 目标文件。通达信插件请用 **Release** 生成 `ChanlunX.dll`。
 
 `<ARCH>` 按通达信位数选择：
 
@@ -23,7 +27,16 @@ cmake --build . --config Release
 | 32 位 | `Win32` |
 | 64 位 | `x64` |
 
-> 编译产物为 `ChanlunX.dll`，需与通达信位数匹配。
+> 编译产物为 `ChanlunX.dll`，需与通达信位数匹配。经典通达信终端是 32 位，请使用 `Win32`。
+
+只编译插件、跳过测试时加上 `-DCHANLUNX_BUILD_TESTS=OFF`。
+
+### GitHub Actions
+
+推送到 `master`、提交 Pull Request，或在 Actions 页面手动运行 **Build Windows DLL**，会生成两份产物：
+
+- `ChanlunX-Win32-win10-1909`：32 位 `ChanlunX.dll`
+- `ChanlunX-x64-win10-1909`：64 位 `ChanlunX.dll`
 
 ## 安装
 

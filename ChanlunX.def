@@ -1,0 +1,3 @@
+LIBRARY ChanlunX
+EXPORTS
+    RegisterTdxFunc
