@@ -11,5 +11,7 @@ build32/
 build64/
 build-win32/
 build-win64/
+out/
+.vs/
 dist/
 *.zip

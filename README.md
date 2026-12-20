@@ -18,7 +18,16 @@ cmake -A <ARCH> ..
 cmake --build . --config Release --target ChanlunX
 ```
 
-Visual Studio 默认是 **Debug**。测试程序和 GoogleTest 现在会按当前配置自动选择运行库：Debug 用 `/MDd`，Release 用 `/MD`。如果刚改过 `CMakeLists.txt`，先删掉旧的 `build` / `out` 目录再重新生成，避免混用以前的 Release 目标文件。通达信插件请用 **Release** 生成 `ChanlunX.dll`。
+Visual Studio 打开本目录后，配置下拉框提供这 4 项：
+
+| 配置 | 位数 | 用途 |
+|------|------|------|
+| `x86-Release` | 32 位 | 经典通达信，正式使用 |
+| `x86-Debug` | 32 位 | 32 位调试 |
+| `x64-Release` | 64 位 | 64 位通达信，正式使用 |
+| `x64-Debug` | 64 位 | 64 位调试 |
+
+选好配置后生成 `ChanlunX` 即可。测试程序和 GoogleTest 会按当前配置自动选择运行库：Debug 用 `/MDd`，Release 用 `/MD`。如果刚改过工程文件，先删掉旧的 `build` / `out` 目录再重新打开，避免混用以前的目标文件。通达信插件请用 **Release** 生成 `ChanlunX.dll`。
 
 `<ARCH>` 按通达信位数选择：
 
